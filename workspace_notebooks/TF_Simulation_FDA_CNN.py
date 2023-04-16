@@ -1088,11 +1088,13 @@ def process_metrics_with_test_id(epoch_metrics_list, round_metrics_list, test_id
 # In[34]:
 
 
-def prepare_for_federated_simulation(num_clients, train_dataset, batch_size, num_steps_until_rtc_check, seed=None):
+def prepare_for_federated_simulation(num_clients, train_dataset, batch_size, num_steps_until_rtc_check, seed=None, bench_test=False):
     
     # 1. Helper variable to count Epochs
-    #fda_steps_in_one_epoch = ((n_train / batch_size) / num_clients) / num_steps_until_rtc_check
-    fda_steps_in_one_epoch = 5 # remove
+    if bench_test:
+        fda_steps_in_one_epoch = 5
+    else:
+        fda_steps_in_one_epoch = ((n_train / batch_size) / num_clients) / num_steps_until_rtc_check
     
     # 2. Federated Dataset creation
     clients_federated_data = create_federated_data_for_clients(num_clients, train_dataset)
@@ -1129,7 +1131,8 @@ def print_current_test_info(num_clients, batch_size, num_epochs, num_steps_until
 # In[36]:
 
 
-def basic_test(num_clients, train_dataset, test_dataset, batch_size, num_steps_until_rtc_check, theta, num_epochs, ams_sketch, epsilon):
+def basic_simulation(num_clients, train_dataset, test_dataset, batch_size, num_steps_until_rtc_check,
+                     theta, num_epochs, ams_sketch, epsilon, bench_test=False):
     
     complete_epoch_metrics = []
     complete_round_metrics = []
@@ -1138,7 +1141,7 @@ def basic_test(num_clients, train_dataset, test_dataset, batch_size, num_steps_u
         
         # 1. Preparation
         server_cnn, client_cnns, federated_dataset, fda_steps_in_one_epoch = prepare_for_federated_simulation(
-            num_clients, train_dataset, batch_size, num_steps_until_rtc_check
+            num_clients, train_dataset, batch_size, num_steps_until_rtc_check, bench_test=bench_test
         )
 
         # 2. Simulation
@@ -1172,7 +1175,8 @@ def basic_test(num_clients, train_dataset, test_dataset, batch_size, num_steps_u
 
 from math import sqrt
 
-def run_tests(train_dataset, test_dataset, num_clients_list, batch_size_list, num_steps_until_rtc_check_list, theta_list, num_epochs, sketch_width, sketch_depth):
+def run_simulations(train_dataset, test_dataset, num_clients_list, batch_size_list, num_steps_until_rtc_check_list,
+                    theta_list, num_epochs, sketch_width, sketch_depth, bench_test=False):
     
     ams_sketch = AmsSketch(width=sketch_width, depth=sketch_depth)
     epsilon = 1. / sqrt(sketch_width)
@@ -1186,8 +1190,9 @@ def run_tests(train_dataset, test_dataset, num_clients_list, batch_size_list, nu
                 for theta in theta_list:
                     print_current_test_info(num_clients, batch_size, num_epochs, num_steps_until_rtc_check, theta)
                     
-                    complete_epoch_metrics, complete_round_metrics = basic_test(
-                        num_clients, train_dataset, test_dataset, batch_size, num_steps_until_rtc_check, theta, num_epochs, ams_sketch, epsilon
+                    complete_epoch_metrics, complete_round_metrics = basic_simulation(
+                        num_clients, train_dataset, test_dataset, batch_size, num_steps_until_rtc_check,
+                        theta, num_epochs, ams_sketch, epsilon, bench_test=bench_test
                     )
                     
                     all_epoch_metrics.extend(complete_epoch_metrics)
@@ -1209,14 +1214,14 @@ if __name__ == '__main__' and '__file__' not in globals():
     epoch_metrics_filename = '../simulation_results/epoch_metrics.parquet'
     round_metrics_filename = '../simulation_results/round_metrics.parquet'
     
-    all_epoch_metrics, all_round_metrics = run_tests(
+    all_epoch_metrics, all_round_metrics = run_simulations(
         train_dataset=train_dataset,
         test_dataset=test_dataset,
         num_clients_list=[10],
         batch_size_list=[32],
         num_steps_until_rtc_check_list=[1],
         theta_list=[1.],
-        num_epochs=1,
+        num_epochs=25,
         sketch_width=500,
         sketch_depth=7
     )
