@@ -1231,34 +1231,35 @@ if __name__ == '__main__':
     
     import pandas as pd
     
+    parser = argparse.ArgumentParser(description='Script for running simulations.')
+    parser.add_argument('--test_id', type=int, help='Unique Test Id')
+    parser.add_argument('--num_clients', type=int, help='Number of clients')
+    parser.add_argument('--batch_size', type=int, help='Batch size')
+    parser.add_argument('--theta', type=float, help='Theta value')
+    parser.add_argument('--epochs', type=int, help='Number of Epochs')
+    parser.add_argument('--rtc_steps', type=int, help='Steps until we check RTC')
+    parser.add_argument('--bench_test', action='store_true', default=False, help='Enable benchmark test')
+    
+    args = parser.parse_args()
+    
     train_dataset, test_dataset = convert_to_tf_dataset(*load_data())
 
-    import os, time
-    if 0:
-        print("Environment")
-        for k,v in os.environ.items(): 
-            print (k,'=',v)
-
-
-    print("Hardware configuration")
-    print(tf.config.list_physical_devices('GPU'))
-
-
-    epoch_metrics_filename = 'epoch_metrics.csv'
-    round_metrics_filename = 'round_metrics.csv'
+    epoch_metrics_filename = f'epoch_metrics/{args.test_id}.csv'
+    round_metrics_filename = f'round_metrics/{args.test_id}.csv'
+    
     
     start_time = time.time()
     all_epoch_metrics, all_round_metrics = run_simulations(
         train_dataset=train_dataset,
         test_dataset=test_dataset,
-        num_clients_list=[30],
-        batch_size_list=[32],
-        num_steps_until_rtc_check_list=[1],
-        theta_list=[1.],
-        num_epochs=1,
+        num_clients_list=[args.num_clients],
+        batch_size_list=[args.batch_size],
+        num_steps_until_rtc_check_list=[args.rtc_steps],
+        theta_list=[args.theta],
+        num_epochs=args.epochs,
         sketch_width=500,
         sketch_depth=7,
-        bench_test=True
+        bench_test=args.bench_test
     )
     
     
