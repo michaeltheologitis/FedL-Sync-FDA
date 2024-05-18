@@ -3,6 +3,10 @@ import tensorflow as tf
 from tensorflow.keras.applications import EfficientNetB7, EfficientNetV2L
 
 
+EfficientNetB7_weight_file = 'XXXX'
+EfficientNetV2L_weight_file = 'XXXX'
+
+
 class EfficientNet:
     def __init__(self, name, input_shape=(32, 32, 3), classes=100):
 
@@ -10,19 +14,25 @@ class EfficientNet:
 
         if name == 'EfficientNetB7':
             base_model = EfficientNetB7(include_top=False, weights='imagenet', input_shape=input_shape)
-            weight_file = 'trained/EfficientNetB7.24_acc_0.44_val_acc_0.50.weights.h5'
+            weight_file = EfficientNetB7_weight_file
 
         if name == 'EfficientNetV2L':
             base_model = EfficientNetV2L(include_top=False, weights='imagenet', input_shape=input_shape)
-            weight_file = 'trained/EfficientNetV2L.31_acc_0.45_val_acc_0.50.weights.h5'
+            weight_file = EfficientNetV2L_weight_file
 
-        x = base_model.output
+        base_model.trainable = True
+
+        inputs = tf.keras.Input(shape=input_shape)
+
+        # The base model contains batchnorm layers. We want to keep them in inference mode
+        # See https://keras.io/guides/transfer_learning/
+        x = base_model(inputs, training=False)
         x = layers.GlobalAveragePooling2D()(x)
         x = layers.Dense(512, activation='relu')(x)
         x = layers.Dropout(0.5)(x)
-        predictions = layers.Dense(classes, activation='softmax')(x)
+        outputs = layers.Dense(classes, activation='softmax')(x)
 
-        self.model = models.Model(inputs=base_model.input, outputs=predictions)
+        self.model = models.Model(inputs=inputs, outputs=outputs)
 
         self.model.load_weights(weight_file)
 
@@ -84,8 +94,8 @@ class EfficientNet:
         return trainable_layers_idx
 
 
-def get_compiled_and_built_efficient_net(name, weight_file, cnn_batch_input, optimizer_fn):
-    efficient_net = EfficientNet(name=name, weight_file=weight_file)
+def get_compiled_and_built_efficient_net(name, cnn_batch_input, optimizer_fn):
+    efficient_net = EfficientNet(name=name)
 
     efficient_net.compile(
         optimizer=optimizer_fn(),
